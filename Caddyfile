@@ -1,0 +1,46 @@
+{
+    admin off
+    email admin@example.com
+}
+
+# Frontend
+mara.example.com {
+    root * /usr/share/nginx/html
+    encode zstd gzip
+    file_server
+
+    # SPA fallback
+    try_files {path} /index.html
+
+    # API proxy
+    handle /api/* {
+        reverse_proxy backend:8000 {
+            header_up Host {host}
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # Health check
+    handle /health {
+        respond "healthy" 200
+    }
+
+    # Security headers
+    header {
+        X-Frame-Options "SAMEORIGIN"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+    }
+}
+
+# API direct access (optional subdomain)
+api.mara.example.com {
+    reverse_proxy backend:8000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
