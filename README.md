@@ -111,7 +111,7 @@ flowchart TD
         PReasoning["🤖 Reasoning LLM"]
     end
 
-    Planner --> |Send(sub_question) × N| Researchers
+    Planner -- "Send(sub_question) x N" --> Researchers
 
     subgraph Researchers["🔬 PARALLEL RESEARCHERS"]
         WebResearcher["🌐 Web Researcher\nsearch → fetch → summarize"]
@@ -119,7 +119,7 @@ flowchart TD
         SpecResearcher["🎯 Specialized Researcher\nsearch → fetch → summarize"]
     end
 
-    Researchers --> |merge via operator.add| Critic
+    Researchers -- "merge via operator.add" --> Critic
 
     subgraph CriticNode["⚖️ CRITIC"]
         CInput["📥 Receives: all sources"]
@@ -135,8 +135,8 @@ flowchart TD
         RCheck2["step_count < max_steps?"]
     end
 
-    Reflector --> |INSUFFICIENT| GapResearcher
-    Reflector --> |SUFFICIENT| Writer
+    Reflector -- "INSUFFICIENT" --> GapResearcher
+    Reflector -- "SUFFICIENT" --> Writer
 
     subgraph GapResearcher["🔬 GAP RESEARCHER"]
         GR["Additional research\nfor identified gaps"]
