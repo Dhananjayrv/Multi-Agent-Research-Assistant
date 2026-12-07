@@ -1,6 +1,6 @@
 # Multi-Agent Research Assistant (MARA)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Node.js 20+](https://img.shields.io/badge/node-20%2B-green)
 
@@ -12,99 +12,178 @@ MARA is a sophisticated research assistant that decomposes complex research ques
 
 ### Key Features
 
-- **Autonomous Research Planning**: Decomposes complex questions into independent sub-questions
-- **Parallel Multi-Agent Execution**: 7 specialized agents (Planner, Web Researcher, Document Researcher, Technical Specialist, Academic Specialist, Critic, Reflector, Fact Checker, Writer)
-- **Evidence-Based Verification**: Every claim traced to exact source passages with content hashes
-- **Conflict Detection**: Identifies and surfaces contradictory evidence
-- **Citation Integrity**: Code-assembled references prevent hallucination
-- **Persistent History**: Resume interrupted research, browse past sessions
-- **Production-Ready**: Auth, rate limits, observability, Docker deployment
+- **Autonomous Research Planning** — Decomposes complex questions into independent sub-questions
+- **Parallel Multi-Agent Execution** — 9 specialized agents (Planner, Web Researcher, Document Researcher, Technical Specialist, Academic Specialist, Critic, Reflector, Fact Checker, Writer)
+- **Evidence-Based Verification** — Every claim traced to exact source passages with content hashes
+- **Conflict Detection** — Identifies and surfaces contradictory evidence
+- **Citation Integrity** — Code-assembled references prevent hallucination
+- **Persistent History** — Resume interrupted research, browse past sessions
+- **Production-Ready** — Auth, rate limits, observability, Docker deployment
+
+---
 
 ## Architecture
 
+```mermaid
+graph TB
+    subgraph Clients["🖥️ Clients"]
+        WebUI["🌐 Web UI\nNext.js 15"]
+        RESTAPI["🔌 REST API\nOpenAPI 3.1"]
+        MCPClient["🔌 MCP Client\nOptional"]
+    end
+
+    subgraph Gateway["🚪 API Gateway (FastAPI)"]
+        AuthMW["🔐 Auth Middleware"]
+        RateMW["⏱️ Rate Limit Middleware"]
+        RequestID["🆔 Request ID Middleware"]
+    end
+
+    subgraph APIs["📡 API Layer"]
+        ResearchAPI["🔬 Research API\n/api/v1/research"]
+        DocumentAPI["📄 Document API\n/api/v1/documents"]
+        AdminAPI["👑 Admin API\n/api/v1/admin"]
+    end
+
+    subgraph Orchestration["🎭 Orchestration Layer (LangGraph)"]
+        LangGraph["🕸️ LangGraph Orchestrator"]
+        Planner["📋 Planner\nReasoning LLM"]
+        Researchers["🔬 Researchers\nParallel via Send API"]
+        Critic["⚖️ Critic\nReasoning LLM"]
+        FactChecker["✅ Fact Checker\nReasoning LLM"]
+        Reflector["🔍 Reflector\nDeterministic Python"]
+        Writer["✍️ Writer\nReasoning LLM"]
+    end
+
+    %% Connections
+    WebUI --> Gateway
+    RESTAPI --> Gateway
+    MCPClient --> Gateway
+
+    Gateway --> AuthMW
+    Gateway --> RateMW
+    Gateway --> RequestID
+
+    AuthMW --> APIs
+    RateMW --> APIs
+    RequestID --> APIs
+
+    ResearchAPI --> Orchestration
+    DocumentAPI --> Orchestration
+    AdminAPI --> Orchestration
+
+    LangGraph --> Planner
+    LangGraph --> Researchers
+    LangGraph --> Critic
+    LangGraph --> FactChecker
+    LangGraph --> Reflector
+    LangGraph --> Writer
+
+    Planner --> Researchers
+    Researchers --> Critic
+    Critic --> FactChecker
+    FactChecker --> Reflector
+    Reflector --> Writer
+    Reflector -.-> Researchers
+
+    classDef clients fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
+    classDef gateway fill:#0f172a,stroke:#ef4444,stroke-width:2px,color:#f8fafc;
+    classDef apis fill:#0f172a,stroke:#f97316,stroke-width:2px,color:#f8fafc;
+    classDef orchestration fill:#0f172a,stroke:#22c55e,stroke-width:2px,color:#f8fafc;
+
+    class WebUI,RESTAPI,MCPClient clients;
+    class AuthMW,RateMW,RequestID gateway;
+    class ResearchAPI,DocumentAPI,AdminAPI apis;
+    class LangGraph,Planner,Researchers,Critic,FactChecker,Reflector,Writer orchestration;
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                      CLIENTS                                     │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
-│  │   Web UI    │  │   REST API  │  │  MCP Client │              │
-│  │  (Next.js)  │  │  (OpenAPI)  │  │  (Optional) │              │
-│  └──────┬──────┘  └──────┬──────┘  └──────┬──────┘              │
-└─────────┼────────────────┼────────────────┼──────────────────────┘
-          │                │                │
-          ▼                ▼                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                      API GATEWAY (FastAPI)                      │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
-│  │   Auth      │  │  Rate Limit │  │  Request ID │              │
-│  │   Middleware│  │  Middleware │  │  Middleware │              │
-│  └─────────────┘  └─────────────┘  └─────────────┘              │
-└────────────────────────────┬────────────────────────────────────┘
-                             │
-          ┌──────────────────┼──────────────────┐
-          ▼                  ▼                  ▼
-┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-│  RESEARCH API    │  DOCUMENT API      │  ADMIN API         │
-│  /api/v1/research│  /api/v1/documents │  /api/v1/admin     │
-└────────┬─────────┘ └────────┬─────────┘ └────────┬─────────┘
-         │                    │                    │
-         ▼                    ▼                    ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    ORCHESTRATION LAYER                           │
-│  ┌──────────────────────────────────────────────────────────┐   │
-│  │              LANGGRAPH ORCHESTRATOR                        │   │
-│  │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌──────┐ │   │
-│  │  │Planner  │ │Researcher│ │Critic   │ │FactChkr │ │Writer│ │   │
-│  │  └────┬────┘ └────┬────┘ └────┬────┘ └────┬────┘ └────┬──┘ │   │
-│  │       │           │           │           │           │      │   │
-│  │       └───────────┴───────────┴───────────┴───────────┘      │   │
-│  │                      (Parallel Send)                          │   │
-│  └──────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────┘
-```
+
+---
 
 ## Agent Pipeline
 
+```mermaid
+flowchart TD
+    Start([🚀 START])
+    Start --> Planner
+
+    subgraph PlannerNode["📋 PLANNER"]
+        PInput["📥 Receives: query, depth, preferred_domains"]
+        POutput["📤 Outputs: ResearchPlan (sub_questions[])"]
+        PReasoning["🤖 Reasoning LLM"]
+    end
+
+    Planner --> |Send(sub_question) × N| Researchers
+
+    subgraph Researchers["🔬 PARALLEL RESEARCHERS"]
+        WebResearcher["🌐 Web Researcher\nsearch → fetch → summarize"]
+        DocResearcher["📄 Document Researcher\nsearch → fetch → summarize"]
+        SpecResearcher["🎯 Specialized Researcher\nsearch → fetch → summarize"]
+    end
+
+    Researchers --> |merge via operator.add| Critic
+
+    subgraph CriticNode["⚖️ CRITIC"]
+        CInput["📥 Receives: all sources"]
+        CStep1["1️⃣ Dedupe + Deterministic Credibility Scoring"]
+        CStep2["2️⃣ LLM Judges: Sufficient? Conflicts? Off-topic?"]
+        COutput["📤 Verdict: sufficient / insufficient / conflicts"]
+    end
+
+    Critic --> Reflector
+
+    subgraph ReflectorNode["🔍 REFLECTOR (Deterministic)"]
+        RCheck1["revision_count < max_revisions?"]
+        RCheck2["step_count < max_steps?"]
+    end
+
+    Reflector --> |INSUFFICIENT| GapResearcher
+    Reflector --> |SUFFICIENT| Writer
+
+    subgraph GapResearcher["🔬 GAP RESEARCHER"]
+        GR["Additional research\nfor identified gaps"]
+    end
+
+    GapResearcher --> Critic
+
+    subgraph WriterNode["✍️ WRITER"]
+        WInput["📥 Receives: all verified sources"]
+        WOutput["📤 Outputs: Structured Report\nExecutive Summary · Findings · Citations\nConflicts · Evidence · Gaps"]
+    end
+
+    Writer --> End([🏁 END])
+
+    classDef start fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
+    classDef planner fill:#0f172a,stroke:#a855f7,stroke-width:2px,color:#f8fafc;
+    classDef researchers fill:#0f172a,stroke:#22c55e,stroke-width:2px,color:#f8fafc;
+    classDef critic fill:#0f172a,stroke:#ef4444,stroke-width:2px,color:#f8fafc;
+    classDef reflector fill:#0f172a,stroke:#eab308,stroke-width:2px,color:#f8fafc;
+    classDef gap fill:#0f172a,stroke:#f97316,stroke-width:2px,color:#f8fafc;
+    classDef writer fill:#0f172a,stroke:#ec4899,stroke-width:2px,color:#f8fafc;
+    classDef end fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
+
+    class Start,End start,end;
+    class PlannerNode planner;
+    class WebResearcher,DocResearcher,SpecResearcher researchers;
+    class CriticNode critic;
+    class ReflectorNode reflector;
+    class GapResearcher gap;
+    class WriterNode writer;
 ```
-START
-  │
-  ▼
-┌─────────────────┐
-│    PLANNER      │ ◄── Receives: query, depth, preferred_domains
-│  (Reasoning LLM)│     Outputs: ResearchPlan (sub_questions[])
-└────────┬────────┘
-         │ Send(sub_question) × N
-         ▼
-    ┌─────────┐ ┌─────────┐ ┌─────────┐
-    │Researcher│ │Researcher│ │Researcher│  ◄── Parallel via Send API
-    │  (Web)   │ │ (Doc)   │ │(Special)│     Each: search → fetch → summarize
-    └────┬────┘ └────┬────┘ └────┬────┘
-         │           │           │
-         └───────────┼───────────┘
-                     ▼ (merge via operator.add)
-         ┌─────────────────────┐
-         │      CRITIC         │ ◄── Receives: all sources
-         │  (Reasoning LLM)    │     1. Dedupe + deterministic credibility scoring
-         └────────┬────────────┘     2. LLM judges: sufficient? conflicts? off-topic?
-                  │
-                  ▼
-         ┌─────────────────────┐
-         │    REFLECTOR        │ ◄── Pure Python (no LLM)
-         │  (Deterministic)    │     Checks: revision_count < max_revisions?
-                  │             step_count < max_steps?
-         ┌──────┴──────┐
-         ▼             ▼
-    INSUFFICIENT    SUFFICIENT
-         │             │
-         ▼             ▼
-    ┌─────────┐   ┌─────────────┐
-    │Researcher│   │    WRITER   │ ◄── Receives: all verified sources
-    │(gaps)   │   │(Reasoning LLM)│     Outputs: structured report
-    └────┬────┘   └──────┬────────┘
-         │               │
-         └───────────────┘
-                  ▼
-                END
-```
+
+### Agent Responsibilities
+
+| Agent | Role | Input | Output |
+|-------|------|-------|--------|
+| **Planner** | Decomposes query into sub-questions | Query, depth, domains | ResearchPlan (sub_questions[]) |
+| **Web Researcher** | Searches web, fetches, summarizes | Sub-question | Sources + summaries |
+| **Document Researcher** | Searches uploaded docs, summarizes | Sub-question | Sources + summaries |
+| **Specialized Researcher** | Domain-specific (arXiv, GitHub, etc.) | Sub-question | Sources + summaries |
+| **Critic** | Evaluates evidence quality | All sources | Sufficient / Insufficient / Conflicts |
+| **Fact Checker** | Verifies claims against sources | Claims + sources | Verified / Contradicted / Unsupported |
+| **Reflector** | Controls loop logic (no LLM) | State | Continue / Complete |
+| **Gap Researcher** | Fills identified gaps | Missing areas | Additional sources |
+| **Writer** | Synthesizes final report | Verified sources | Structured report with citations |
+
+---
 
 ## Quick Start
 
@@ -158,6 +237,8 @@ npm run dev
 # Frontend at http://127.0.0.1:3000
 ```
 
+---
+
 ## Usage
 
 ### Web Interface
@@ -167,8 +248,8 @@ npm run dev
 3. Select depth: Quick (2-3 min), Standard (5-10 min), Deep (10-15 min)
 4. Optionally attach documents
 5. Click "Start Research"
-3. Watch live agent progress
-4. Review report with citations, conflicts, and evidence
+6. Watch live agent progress
+7. Review report with citations, conflicts, and evidence
 
 ### API Usage
 
@@ -199,9 +280,12 @@ curl -N http://localhost:8000/api/v1/research/{research_id}/events
 curl http://localhost:8000/api/v1/research/{research_id}/report
 ```
 
+---
+
 ## Technology Stack
 
 ### Backend
+
 | Layer | Technology |
 |-------|------------|
 | API Framework | FastAPI 0.115+ |
@@ -215,6 +299,7 @@ curl http://localhost:8000/api/v1/research/{research_id}/report
 | Observability | OpenTelemetry, Langfuse |
 
 ### Frontend
+
 | Layer | Technology |
 |-------|------------|
 | Framework | Next.js 15 (App Router) |
@@ -224,6 +309,7 @@ curl http://localhost:8000/api/v1/research/{research_id}/report
 | Markdown | react-markdown + remark-gfm |
 
 ### Infrastructure
+
 | Component | Technology |
 |-----------|------------|
 | Containerization | Docker, Docker Compose |
@@ -232,6 +318,8 @@ curl http://localhost:8000/api/v1/research/{research_id}/report
 | Vector Search | Qdrant |
 | Cache/Broker | Redis 7 |
 | Monitoring | OpenTelemetry + Langfuse |
+
+---
 
 ## Configuration
 
@@ -259,6 +347,8 @@ curl http://localhost:8000/api/v1/research/{research_id}/report
 | Quick | 2-3 | 3 | 1 | 5 |
 | Standard | 3-5 | 5 | 2 | 10 |
 | Deep | 5-8 | 8 | 3 | 20 |
+
+---
 
 ## API Reference
 
@@ -293,7 +383,41 @@ curl http://localhost:8000/api/v1/research/{research_id}/report
 | GET | `/health` | Basic health check |
 | GET | `/ready` | Readiness check |
 
+---
+
 ## Deployment
+
+```mermaid
+flowchart LR
+    subgraph Local["🏠 Local Development"]
+        DockerCompose["docker compose up -d"]
+    end
+
+    subgraph Production["🏭 Production"]
+        EnvProd["cp .env.example .env.production\nEdit with production secrets"]
+        Deploy["docker compose -f docker-compose.yml\n-f docker-compose.prod.yml up -d"]
+    end
+
+    subgraph Cloud["☁️ Cloud Deployment Options"]
+        Railway["Railway\nConnect GitHub → Auto-deploys"]
+        Fly["Fly.io\nfly launch → Deploys Dockerfile"]
+        Render["Render\nConnect repo → Auto-builds"]
+        DigitalOcean["DigitalOcean App Platform\nConnect GitHub"]
+        AWS["AWS ECS\nPush to ECR, deploy to ECS"]
+        K8s["Kubernetes\nHelm charts (future)"]
+    end
+
+    Local --> Production
+    Production --> Cloud
+
+    classDef local fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
+    classDef prod fill:#0f172a,stroke:#ef4444,stroke-width:2px,color:#f8fafc;
+    classDef cloud fill:#0f172a,stroke:#22c55e,stroke-width:2px,color:#f8fafc;
+
+    class DockerCompose local;
+    class EnvProd,Deploy prod;
+    class Railway,Fly,Render,DigitalOcean,AWS,K8s cloud;
+```
 
 ### Local Development
 
@@ -315,13 +439,15 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ### Cloud Deployment Options
 
 | Platform | Method |
-|-----------|--------|
+|----------|--------|
 | Railway | Connect GitHub repo → Auto-deploys |
 | Fly.io | `fly launch` → Deploys Dockerfile |
 | Render | Connect repo → Auto-builds |
 | DigitalOcean App Platform | Connect GitHub |
 | AWS ECS | Push to ECR, deploy to ECS |
 | Kubernetes | Helm charts (future) |
+
+---
 
 ## Testing
 
@@ -342,6 +468,8 @@ cd frontend
 npm run test:e2e
 ```
 
+---
+
 ## Evaluation
 
 ```bash
@@ -353,66 +481,108 @@ python -m app.evaluation --run-offline --question-limit 10 --depth standard
 python -m app.evaluation --run-live --question-limit 5 --depth standard
 ```
 
+---
+
 ## Project Structure
 
+```mermaid
+graph LR
+    subgraph Root["PROJECT_3_MARA/"]
+        Backend["backend/"]
+        Frontend["frontend/"]
+        Infra["infrastructure/"]
+        Docs["docs/"]
+        Evals["evals/"]
+        DockerCompose["docker-compose.yml"]
+        DockerComposeProd["docker-compose.prod.yml"]
+        Caddyfile["Caddyfile"]
+        EnvExample[".env.example"]
+        Readme["README.md"]
+    end
+
+    subgraph Backend["backend/"]
+        App["app/"]
+        Requirements["requirements.txt"]
+        RequirementsMin["requirements-minimal.txt"]
+        Dockerfile["Dockerfile"]
+        PyProject["pyproject.toml"]
+    end
+
+    subgraph App["app/"]
+        API["api/\nFastAPI routes"]
+        Agents["agents/\n9 research agents"]
+        Orchestration["orchestration/\nLangGraph workflow"]
+        Research["research/\nResearch logic"]
+        Tools["tools/\nTool registry"]
+        Retrieval["retrieval/\nRAG & search"]
+        Evidence["evidence/\nEvidence verification"]
+        Citations["citations/\nCitation validation"]
+        Evaluation["evaluation/\nEvaluation framework"]
+        Models["models/\nSQLAlchemy models"]
+        Schemas["schemas/\nPydantic schemas"]
+        Services["services/\nBusiness logic"]
+        Repositories["repositories/\nData access"]
+        Workers["workers/\nBackground workers"]
+        Security["security/\nAuth, rate limiting"]
+        Observability["observability/\nTracing, metrics"]
+        Core["core/\nConfig, logging"]
+    end
+
+    subgraph Frontend["frontend/"]
+        Src["src/"]
+        Package["package.json"]
+        Dockerfile["Dockerfile"]
+    end
+
+    subgraph Src["src/"]
+        AppDir["app/\nNext.js App Router"]
+        Components["components/\nshadcn/ui components"]
+        Features["features/\nFeature modules"]
+        Hooks["hooks/\nCustom hooks"]
+        Services["services/\nAPI clients"]
+        Types["types/\nTypeScript types"]
+        Styles["styles/\nTailwind styles"]
+    end
+
+    subgraph Infra["infrastructure/"]
+        Docker["docker/"]
+        Scripts["scripts/"]
+        Monitoring["monitoring/"]
+    end
+
+    subgraph Docs["docs/"]
+        Arch["architecture/"]
+        Dev["development/"]
+        Ops["operations/"]
+        Sec["security/"]
+    end
+
+    subgraph Evals["evals/"]
+        Datasets["datasets/"]
+        Results["results/"]
+    end
+
+    classDef root fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
+    classDef backend fill:#0f172a,stroke:#f97316,stroke-width:2px,color:#f8fafc;
+    classDef frontend fill:#0f172a,stroke:#22c55e,stroke-width:2px,color:#f8fafc;
+    classDef infra fill:#0f172a,stroke:#a855f7,stroke-width:2px,color:#f8fafc;
+    classDef docs fill:#0f172a,stroke:#ec4899,stroke-width:2px,color:#f8fafc;
+
+    class Root root;
+    class Backend,App,API,Agents,Orchestration,Research,Tools,Retrieval,Evidence,Citations,Evaluation,Models,Schemas,Services,Repositories,Workers,Security,Observability,Core,Requirements,RequirementsMin,Dockerfile,PyProject backend;
+    class Frontend,Src,AppDir,Components,Features,Hooks,Services,Types,Styles,Package,Dockerfile frontend;
+    class Infra,Docker,Scripts,Monitoring infra;
+    class Docs,Arch,Dev,Ops,Sec docs;
+    class Evals,Datasets,Results evals;
 ```
-PROJECT_3_MARA/
-├── backend/
-│   ├── app/
-│   │   ├── api/           # FastAPI routes
-│   │   ├── agents/        # 7 research agents
-│   │   ├── orchestration/ # LangGraph workflow
-│   │   ├── research/      # Research logic
-│   │   ├── tools/         # Tool registry
-│   │   ├── retrieval/     # RAG & search
-│   │   ├── evidence/      # Evidence verification
-│   │   ├── citations/     # Citation validation
-│   │   ├── evaluation/    # Evaluation framework
-│   │   ├── models/        # SQLAlchemy models
-│   │   ├── schemas/       # Pydantic schemas
-│   │   ├── services/      # Business logic
-│   │   ├── repositories/  # Data access
-│   │   ├── workers/       # Background workers
-│   │   ├── security/      # Auth, rate limiting
-│   │   ├── observability/ # Tracing, metrics
-│   │   └── core/          # Config, logging
-│   ├── requirements.txt
-│   ├── requirements-minimal.txt
-│   ├── Dockerfile
-│   └── pyproject.toml
-├── frontend/
-│   ├── src/
-│   │   ├── app/           # Next.js App Router
-│   │   ├── components/    # shadcn/ui components
-│   │   ├── features/      # Feature modules
-│   │   ├── hooks/         # Custom hooks
-│   │   ├── services/      # API clients
-│   │   ├── types/         # TypeScript types
-│   │   └── styles/        # Tailwind styles
-│   ├── package.json
-│   └── Dockerfile
-├── infrastructure/
-│   ├── docker/
-│   ├── scripts/
-│   └── monitoring/
-├── docs/
-│   ├── architecture/
-│   ├── development/
-│   ├── operations/
-│   └── security/
-├── evals/
-│   ├── datasets/
-│   └── results/
-├── docker-compose.yml
-├── docker-compose.prod.yml
-├── Caddyfile
-├── .env.example
-└── README.md
-```
+
+---
 
 ## License
 
 MIT License - see [LICENSE](LICENSE) for details.
+
+---
 
 ## Contributing
 
@@ -422,14 +592,7 @@ MIT License - see [LICENSE](LICENSE) for details.
 4. Run tests and linting
 5. Submit a pull request
 
-## Acknowledgments
-
-Built on top of excellent open-source projects:
-- [GPT Researcher](https://github.com/assafelovic/gpt-researcher)
-- [Multi-Agent Research Assistant](https://github.com/pypi-ahmad/multi-agent-research-assistant)
-- [AI Agent Template](https://github.com/phantran/ai-agent-template)
-- [Evidence Research Assistant](https://github.com/AnnBennyPuthen/evidence-research-assistant)
-- [Enterprise RAG Agent](https://github.com/rajeshpattem/enterprise-rag-agent)
+---
 
 ## Contact
 
