@@ -158,9 +158,9 @@ flowchart TD
     classDef reflector fill:#0f172a,stroke:#eab308,stroke-width:2px,color:#f8fafc;
     classDef gap fill:#0f172a,stroke:#f97316,stroke-width:2px,color:#f8fafc;
     classDef writer fill:#0f172a,stroke:#ec4899,stroke-width:2px,color:#f8fafc;
-    classDef end fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
+    classDef endNode fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
 
-    class Start,End start,end;
+    class Start,End start,endNode;
     class PlannerNode planner;
     class WebResearcher,DocResearcher,SpecResearcher researchers;
     class CriticNode critic;
